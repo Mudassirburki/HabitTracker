@@ -1,5 +1,11 @@
-/**
- * Storage module boundary.
- * Habit persistence operations using AsyncStorage will be implemented in Phase 2.
- */
+export {
+  addHabit,
+  completeHabitInStorage,
+  deleteHabit,
+  getHabitById,
+  getHabits,
+  saveHabits,
+  setHabitNotificationIds,
+  updateHabit,
+} from './habits-storage';
 export { STORAGE_KEYS } from './keys';

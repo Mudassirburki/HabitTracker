@@ -1,36 +1,47 @@
 /**
- * Frequency options supported for habit tracking and reminder scheduling.
+ * Weekday convention used across the entire HabitTracker app:
+ * Matches JavaScript `Date.prototype.getDay()`:
+ * 0 = Sunday, 1 = Monday, 2 = Tuesday, 3 = Wednesday, 4 = Thursday, 5 = Friday, 6 = Saturday.
+ *
+ * Note for Phase 3: Expo Notifications uses 1 = Sunday ... 7 = Saturday,
+ * so scheduling will map `weekday + 1`.
  */
-export type HabitFrequency = 'daily' | 'weekly';
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-/**
- * Local reminder time stored in 24-hour clock format.
- */
-export interface ReminderTime {
+export interface DailyFrequency {
+  kind: 'daily';
   hour: number;
   minute: number;
 }
 
+export interface WeeklyFrequency {
+  kind: 'weekly';
+  weekdays: Weekday[];
+  hour: number;
+  minute: number;
+}
+
+export type HabitFrequency = DailyFrequency | WeeklyFrequency;
+
 /**
- * Core habit entity persisted in local storage.
+ * Core habit entity persisted in AsyncStorage.
  */
 export interface Habit {
   id: string;
-  title: string;
+  name: string;
   emoji: string;
   frequency: HabitFrequency;
+  streak: number;
   /**
-   * Weekday index (1 = Sunday ... 7 = Saturday, matching Expo Notifications weekday)
-   * when `frequency === 'weekly'`.
+   * Local calendar date (`YYYY-MM-DD`) of the most recent completion, or `null`.
    */
-  weeklyDay?: number;
-  reminderTime?: ReminderTime;
+  lastCompletedISO: string | null;
   /**
-   * ISO date strings (`YYYY-MM-DD`) representing completed days.
+   * Unique local calendar dates (`YYYY-MM-DD`) on which the habit was completed.
    */
   completedDates: string[];
   /**
-   * Scheduled local notification identifiers associated with this habit.
+   * Scheduled local notification identifiers (populated in Phase 3).
    */
   notificationIds: string[];
   createdAt: string;
@@ -38,12 +49,10 @@ export interface Habit {
 }
 
 /**
- * Input shape used when creating or editing a habit.
+ * Input payload for creating or editing a habit.
  */
-export interface HabitFormValues {
-  title: string;
+export interface HabitFormInput {
+  name: string;
   emoji: string;
   frequency: HabitFrequency;
-  weeklyDay?: number;
-  reminderTime?: ReminderTime;
 }
