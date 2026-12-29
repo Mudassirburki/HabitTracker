@@ -4,12 +4,17 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useNotificationDeepLink } from '@/hooks/use-notification-deep-link';
+import { registerForegroundNotificationHandler } from '@/lib/notifications';
 
 SplashScreen.preventAutoHideAsync();
+registerForegroundNotificationHandler();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+
+  useNotificationDeepLink();
 
   useEffect(() => {
     void SplashScreen.hideAsync();
