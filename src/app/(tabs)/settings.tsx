@@ -105,7 +105,7 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}>
@@ -118,7 +118,6 @@ export default function SettingsScreen() {
               <ThemedText type="subtitle">Local Reminders</ThemedText>
               {loading ? <ActivityIndicator size="small" color={theme.primary} /> : null}
             </View>
-
             <View style={styles.metaRow}>
               <ThemedText type="small" themeColor="textSecondary">
                 Permission Status

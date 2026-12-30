@@ -1,4 +1,4 @@
-import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
   Alert,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -71,7 +72,7 @@ export default function HabitDetailScreen() {
         <Stack.Screen options={{ title: 'Habit Not Found' }} />
         <ThemedView
           type="backgroundElement"
-          style={[styles.card, { borderColor: theme.danger }]}>
+          style={[styles.card, { borderColor: theme.danger, maxWidth: MaxContentWidth }]}>
           <ThemedText type="subtitle">Habit not found</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             No habit exists for ID: <ThemedText type="code">{id ?? 'missing'}</ThemedText>
@@ -94,103 +95,116 @@ export default function HabitDetailScreen() {
 
   const isCompletedToday = habit.completedDates.includes(todayKey);
   const recentDates = [...habit.completedDates].reverse().slice(0, 14);
+  const streakLabel = `${habit.streak} ${habit.streak === 1 ? 'day' : 'days'}`;
 
   return (
     <ThemedView style={styles.container}>
       <Stack.Screen options={{ title: habit.name }} />
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}>
-        <ThemedView
-          type="backgroundElement"
-          style={[styles.heroCard, { borderColor: theme.border }]}>
-          <ThemedText style={styles.heroEmoji}>{habit.emoji}</ThemedText>
-          <ThemedText type="title" style={styles.heroTitle}>
-            {habit.name}
-          </ThemedText>
-          <View style={[styles.streakPill, { backgroundColor: theme.primaryMuted }]}>
-            <ThemedText type="smallBold" style={{ color: theme.primary }}>
-              🔥 Current Streak: {habit.streak}
-            </ThemedText>
-          </View>
-        </ThemedView>
-
-        <ThemedView
-          type="backgroundElement"
-          style={[styles.card, { borderColor: theme.border }]}>
-          <View style={styles.metaRow}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Frequency
-            </ThemedText>
-            <ThemedText type="smallBold">{formatFrequencySummary(habit.frequency)}</ThemedText>
-          </View>
-          <View style={styles.metaRow}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Reminder Time
-            </ThemedText>
-            <ThemedText type="smallBold">
-              {formatReminderTime(habit.frequency.hour, habit.frequency.minute)}
-            </ThemedText>
-          </View>
-          <View style={styles.metaRow}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Last Completed
-            </ThemedText>
-            <ThemedText type="smallBold">{habit.lastCompletedISO ?? 'Never'}</ThemedText>
-          </View>
-          <View style={styles.metaRow}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Total Completions
-            </ThemedText>
-            <ThemedText type="smallBold">{habit.completedDates.length}</ThemedText>
-          </View>
-        </ThemedView>
-
-        <Pressable
-          disabled={isCompletedToday}
-          onPress={() => void completeHabit(habit.id)}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            {
-              backgroundColor: isCompletedToday ? theme.successMuted : theme.primary,
-            },
-            pressed && !isCompletedToday && styles.pressed,
-          ]}>
-          <ThemedText
-            type="smallBold"
-            style={{ color: isCompletedToday ? theme.success : '#FFFFFF' }}>
-            {isCompletedToday ? 'Completed Today ✓' : 'Mark as Done'}
-          </ThemedText>
-        </Pressable>
-
-        <ThemedView
-          type="backgroundElement"
-          style={[styles.card, { borderColor: theme.border }]}>
-          <ThemedText type="smallBold">Completion History</ThemedText>
-          {recentDates.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              No completions recorded yet.
-            </ThemedText>
-          ) : (
-            <View style={styles.historyChips}>
-              {recentDates.map((date) => (
-                <View
-                  key={date}
-                  style={[
-                    styles.historyChip,
-                    { backgroundColor: theme.card, borderColor: theme.border },
-                  ]}>
-                  <ThemedText type="code">{date}</ThemedText>
-                </View>
-              ))}
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <ThemedView
+            type="backgroundElement"
+            style={[styles.heroCard, { borderColor: theme.border }]}>
+            <View style={[styles.heroEmojiBadge, { backgroundColor: theme.card }]}>
+              <ThemedText style={styles.heroEmoji}>{habit.emoji}</ThemedText>
             </View>
-          )}
-        </ThemedView>
+            <ThemedText type="title" style={styles.heroTitle}>
+              {habit.name}
+            </ThemedText>
+            <View style={[styles.streakPill, { backgroundColor: theme.primaryMuted }]}>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>
+                🔥 Current Streak: {streakLabel}
+              </ThemedText>
+            </View>
+          </ThemedView>
 
-        <View style={styles.actionRow}>
-          <Link href={{ pathname: '/habit/form', params: { id: habit.id } }} asChild>
+          <ThemedView
+            type="backgroundElement"
+            style={[styles.card, { borderColor: theme.border }]}>
+            <View style={styles.metaRow}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.metaLabel}>
+                Frequency
+              </ThemedText>
+              <ThemedText type="smallBold" style={styles.metaValue}>
+                {formatFrequencySummary(habit.frequency)}
+              </ThemedText>
+            </View>
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            <View style={styles.metaRow}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.metaLabel}>
+                Reminder Time
+              </ThemedText>
+              <ThemedText type="smallBold" style={styles.metaValue}>
+                {formatReminderTime(habit.frequency.hour, habit.frequency.minute)}
+              </ThemedText>
+            </View>
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            <View style={styles.metaRow}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.metaLabel}>
+                Last Completed
+              </ThemedText>
+              <ThemedText type="smallBold" style={styles.metaValue}>
+                {habit.lastCompletedISO ?? 'Never'}
+              </ThemedText>
+            </View>
+            <View style={[styles.divider, { backgroundColor: theme.border }]} />
+            <View style={styles.metaRow}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.metaLabel}>
+                Total Completions
+              </ThemedText>
+              <ThemedText type="smallBold" style={styles.metaValue}>
+                {habit.completedDates.length}
+              </ThemedText>
+            </View>
+          </ThemedView>
+
+          <Pressable
+            disabled={isCompletedToday}
+            onPress={() => void completeHabit(habit.id)}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              {
+                backgroundColor: isCompletedToday ? theme.successMuted : theme.primary,
+              },
+              pressed && !isCompletedToday && styles.pressed,
+            ]}>
+            <ThemedText
+              type="smallBold"
+              style={{ color: isCompletedToday ? theme.success : '#FFFFFF' }}>
+              {isCompletedToday ? 'Completed Today ✓' : 'Mark as Done'}
+            </ThemedText>
+          </Pressable>
+
+          <ThemedView
+            type="backgroundElement"
+            style={[styles.card, { borderColor: theme.border }]}>
+            <ThemedText type="smallBold">Completion History</ThemedText>
+            {recentDates.length === 0 ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                No completions recorded yet.
+              </ThemedText>
+            ) : (
+              <View style={styles.historyChips}>
+                {recentDates.map((date) => (
+                  <View
+                    key={date}
+                    style={[
+                      styles.historyChip,
+                      { backgroundColor: theme.card, borderColor: theme.border },
+                    ]}>
+                    <ThemedText type="code">{date}</ThemedText>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ThemedView>
+
+          <View style={styles.actionRow}>
             <Pressable
+              onPress={() => router.push({ pathname: '/habit/form', params: { id: habit.id } })}
               style={({ pressed }) => [
                 styles.secondaryButton,
                 { borderColor: theme.border, backgroundColor: theme.card },
@@ -198,21 +212,21 @@ export default function HabitDetailScreen() {
               ]}>
               <ThemedText type="smallBold">Edit Habit</ThemedText>
             </Pressable>
-          </Link>
 
-          <Pressable
-            onPress={() => void confirmAndDelete()}
-            style={({ pressed }) => [
-              styles.dangerButton,
-              { borderColor: theme.danger },
-              pressed && styles.pressed,
-            ]}>
-            <ThemedText type="smallBold" style={{ color: theme.danger }}>
-              Delete
-            </ThemedText>
-          </Pressable>
-        </View>
-      </ScrollView>
+            <Pressable
+              onPress={() => void confirmAndDelete()}
+              style={({ pressed }) => [
+                styles.dangerButton,
+                { borderColor: theme.danger },
+                pressed && styles.pressed,
+              ]}>
+              <ThemedText type="smallBold" style={{ color: theme.danger }}>
+                Delete
+              </ThemedText>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     </ThemedView>
   );
 }
@@ -222,6 +236,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  safeArea: {
+    flex: 1,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+  },
   centerContainer: {
     flex: 1,
     padding: Spacing.four,
@@ -229,22 +248,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
+    flex: 1,
     width: '100%',
-    maxWidth: MaxContentWidth,
   },
   scrollContent: {
     padding: Spacing.four,
+    paddingBottom: Spacing.six,
     gap: Spacing.four,
   },
   heroCard: {
+    width: '100%',
     padding: Spacing.four,
     borderRadius: Spacing.three,
     borderWidth: 1,
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.three,
+  },
+  heroEmojiBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   heroEmoji: {
-    fontSize: 48,
+    fontSize: 38,
+    lineHeight: 46,
   },
   heroTitle: {
     textAlign: 'center',
@@ -264,8 +293,19 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.two,
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+  },
+  metaLabel: {
+    flexShrink: 0,
+  },
+  metaValue: {
+    flex: 1,
+    textAlign: 'right',
+  },
+  divider: {
+    height: 1,
+    width: '100%',
   },
   historyChips: {
     flexDirection: 'row',
@@ -279,10 +319,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   primaryButton: {
+    minHeight: 48,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
     borderRadius: Spacing.two,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryButtonText: {
     color: '#FFFFFF',
@@ -293,17 +335,21 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     flex: 1,
+    minHeight: 48,
     paddingVertical: Spacing.three,
     borderRadius: Spacing.two,
     borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   dangerButton: {
     flex: 1,
+    minHeight: 48,
     paddingVertical: Spacing.three,
     borderRadius: Spacing.two,
     borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.75,

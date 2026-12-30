@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.mudassir762.HabitTracker"
+      "package": "com.mudassir762.HabitTracker",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server",
@@ -38,6 +39,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5df31140-0440-49bc-b90d-829f0952c834"
+      }
+    },
+    "owner": "mudassir762"
   }
 }
