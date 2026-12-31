@@ -2,12 +2,15 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -22,6 +25,14 @@ const EMOJI_OPTIONS = ['💧', '🏃', '📚', '🧘', '💪', '🥗', '✍️',
 interface HabitFormContentProps {
   initialHabit?: Habit;
   onSubmit: (payload: HabitFormInput) => Promise<void>;
+}
+
+function navigateBackSafely() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/');
+  }
 }
 
 function HabitFormContent({ initialHabit, onSubmit }: HabitFormContentProps) {
@@ -40,6 +51,7 @@ function HabitFormContent({ initialHabit, onSubmit }: HabitFormContentProps) {
   const [submitting, setSubmitting] = useState(false);
 
   function toggleWeekday(day: Weekday) {
+    setFormError(null);
     setWeekdays((prev) =>
       prev.includes(day) ? prev.filter((item) => item !== day) : [...prev, day].sort((a, b) => a - b),
     );
@@ -54,6 +66,10 @@ function HabitFormContent({ initialHabit, onSubmit }: HabitFormContentProps) {
   }
 
   async function handleSave() {
+    if (submitting) {
+      return;
+    }
+
     const frequency: HabitFrequency =
       kind === 'daily'
         ? { kind: 'daily', hour, minute }
@@ -75,7 +91,7 @@ function HabitFormContent({ initialHabit, onSubmit }: HabitFormContentProps) {
     setSubmitting(true);
     try {
       await onSubmit(payload);
-      router.back();
+      navigateBackSafely();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to save habit.');
     } finally {
@@ -84,198 +100,232 @@ function HabitFormContent({ initialHabit, onSubmit }: HabitFormContentProps) {
   }
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled">
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Habit Name</ThemedText>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g., Drink 2L of water"
-          placeholderTextColor={theme.textSecondary}
-          maxLength={60}
-          style={[
-            styles.input,
-            {
-              color: theme.text,
-              backgroundColor: theme.backgroundElement,
-              borderColor: theme.border,
-            },
-          ]}
-        />
-      </View>
+    <KeyboardAvoidingView
+      style={styles.keyboardAvoid}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.section}>
+            <ThemedText type="smallBold">Habit Name</ThemedText>
+            <TextInput
+              value={name}
+              onChangeText={(text) => {
+                setName(text);
+                if (formError) {
+                  setFormError(null);
+                }
+              }}
+              placeholder="e.g., Drink 2L of water"
+              placeholderTextColor={theme.textSecondary}
+              maxLength={60}
+              returnKeyType="done"
+              style={[
+                styles.input,
+                {
+                  color: theme.text,
+                  backgroundColor: theme.backgroundElement,
+                  borderColor: formError && !name.trim() ? theme.danger : theme.border,
+                },
+              ]}
+            />
+          </View>
 
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Emoji</ThemedText>
-        <View style={styles.emojiGrid}>
-          {EMOJI_OPTIONS.map((option) => {
-            const selected = emoji === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => setEmoji(option)}
-                style={({ pressed }) => [
-                  styles.emojiItem,
-                  {
-                    backgroundColor: selected ? theme.primaryMuted : theme.backgroundElement,
-                    borderColor: selected ? theme.primary : theme.border,
-                  },
-                  pressed && styles.pressed,
-                ]}>
-                <ThemedText style={styles.emojiText}>{option}</ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+          <View style={styles.section}>
+            <ThemedText type="smallBold">Emoji</ThemedText>
+            <View style={styles.emojiGrid}>
+              {EMOJI_OPTIONS.map((option) => {
+                const selected = emoji === option;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => setEmoji(option)}
+                    style={({ pressed }) => [
+                      styles.emojiItem,
+                      {
+                        backgroundColor: selected ? theme.primaryMuted : theme.backgroundElement,
+                        borderColor: selected ? theme.primary : theme.border,
+                      },
+                      pressed && styles.pressed,
+                    ]}>
+                    <ThemedText style={styles.emojiText}>{option}</ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Frequency</ThemedText>
-        <View style={styles.segmentedRow}>
-          {(['daily', 'weekly'] as const).map((option) => {
-            const active = kind === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => setKind(option)}
-                style={({ pressed }) => [
-                  styles.segmentButton,
-                  {
-                    backgroundColor: active ? theme.primary : theme.backgroundElement,
-                    borderColor: active ? theme.primary : theme.border,
-                  },
-                  pressed && styles.pressed,
-                ]}>
-                <ThemedText type="smallBold" style={{ color: active ? '#FFFFFF' : theme.text }}>
-                  {option === 'daily' ? 'Daily' : 'Weekly'}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+          <View style={styles.section}>
+            <ThemedText type="smallBold">Frequency</ThemedText>
+            <View style={styles.segmentedRow}>
+              {(['daily', 'weekly'] as const).map((option) => {
+                const active = kind === option;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => {
+                      setKind(option);
+                      setFormError(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.segmentButton,
+                      {
+                        backgroundColor: active ? theme.primary : theme.backgroundElement,
+                        borderColor: active ? theme.primary : theme.border,
+                      },
+                      pressed && styles.pressed,
+                    ]}>
+                    <ThemedText
+                      type="smallBold"
+                      style={{ color: active ? '#FFFFFF' : theme.text }}>
+                      {option === 'daily' ? 'Daily' : 'Weekly'}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
-      {kind === 'weekly' ? (
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Select Weekdays</ThemedText>
-          <View style={styles.weekdayRow}>
-            {WEEKDAY_LABELS.map((day) => {
-              const selected = weekdays.includes(day.value);
-              return (
-                <Pressable
-                  key={day.value}
-                  onPress={() => toggleWeekday(day.value)}
-                  style={({ pressed }) => [
-                    styles.weekdayChip,
-                    {
-                      backgroundColor: selected ? theme.primary : theme.backgroundElement,
-                      borderColor: selected ? theme.primary : theme.border,
-                    },
-                    pressed && styles.pressed,
-                  ]}>
-                  <ThemedText
-                    type="smallBold"
-                    style={{ color: selected ? '#FFFFFF' : theme.text }}>
-                    {day.short}
+          {kind === 'weekly' ? (
+            <View style={styles.section}>
+              <ThemedText type="smallBold">Select Weekdays</ThemedText>
+              <View style={styles.weekdayRow}>
+                {WEEKDAY_LABELS.map((day) => {
+                  const selected = weekdays.includes(day.value);
+                  return (
+                    <Pressable
+                      key={day.value}
+                      onPress={() => toggleWeekday(day.value)}
+                      style={({ pressed }) => [
+                        styles.weekdayChip,
+                        {
+                          backgroundColor: selected ? theme.primary : theme.backgroundElement,
+                          borderColor: selected ? theme.primary : theme.border,
+                        },
+                        pressed && styles.pressed,
+                      ]}>
+                      <ThemedText
+                        type="smallBold"
+                        style={{ color: selected ? '#FFFFFF' : theme.text }}>
+                        {day.short}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.section}>
+            <ThemedText type="smallBold">Reminder Time</ThemedText>
+            <ThemedView
+              type="backgroundElement"
+              style={[styles.timeCard, { borderColor: theme.border }]}>
+              <ThemedText type="subtitle">{formatReminderTime(hour, minute)}</ThemedText>
+
+              <View style={styles.timeControls}>
+                <View style={styles.stepperGroup}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Hour
                   </ThemedText>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
+                  <View style={styles.stepperButtons}>
+                    <Pressable
+                      onPress={() => stepHour(-1)}
+                      style={[
+                        styles.stepBtn,
+                        { borderColor: theme.border, backgroundColor: theme.card },
+                      ]}>
+                      <ThemedText type="smallBold">-</ThemedText>
+                    </Pressable>
+                    <ThemedText type="smallBold" style={styles.stepValue}>
+                      {String(hour).padStart(2, '0')}
+                    </ThemedText>
+                    <Pressable
+                      onPress={() => stepHour(1)}
+                      style={[
+                        styles.stepBtn,
+                        { borderColor: theme.border, backgroundColor: theme.card },
+                      ]}>
+                      <ThemedText type="smallBold">+</ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
 
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Reminder Time</ThemedText>
-        <ThemedView
-          type="backgroundElement"
-          style={[styles.timeCard, { borderColor: theme.border }]}>
-          <ThemedText type="subtitle">{formatReminderTime(hour, minute)}</ThemedText>
-
-          <View style={styles.timeControls}>
-            <View style={styles.stepperGroup}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Hour
-              </ThemedText>
-              <View style={styles.stepperButtons}>
-                <Pressable
-                  onPress={() => stepHour(-1)}
-                  style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.card }]}>
-                  <ThemedText type="smallBold">-</ThemedText>
-                </Pressable>
-                <ThemedText type="smallBold" style={styles.stepValue}>
-                  {String(hour).padStart(2, '0')}
-                </ThemedText>
-                <Pressable
-                  onPress={() => stepHour(1)}
-                  style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.card }]}>
-                  <ThemedText type="smallBold">+</ThemedText>
-                </Pressable>
+                <View style={styles.stepperGroup}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Minute
+                  </ThemedText>
+                  <View style={styles.stepperButtons}>
+                    <Pressable
+                      onPress={() => stepMinute(-5)}
+                      style={[
+                        styles.stepBtn,
+                        { borderColor: theme.border, backgroundColor: theme.card },
+                      ]}>
+                      <ThemedText type="smallBold">-</ThemedText>
+                    </Pressable>
+                    <ThemedText type="smallBold" style={styles.stepValue}>
+                      {String(minute).padStart(2, '0')}
+                    </ThemedText>
+                    <Pressable
+                      onPress={() => stepMinute(5)}
+                      style={[
+                        styles.stepBtn,
+                        { borderColor: theme.border, backgroundColor: theme.card },
+                      ]}>
+                      <ThemedText type="smallBold">+</ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
               </View>
-            </View>
-
-            <View style={styles.stepperGroup}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Minute
-              </ThemedText>
-              <View style={styles.stepperButtons}>
-                <Pressable
-                  onPress={() => stepMinute(-5)}
-                  style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.card }]}>
-                  <ThemedText type="smallBold">-</ThemedText>
-                </Pressable>
-                <ThemedText type="smallBold" style={styles.stepValue}>
-                  {String(minute).padStart(2, '0')}
-                </ThemedText>
-                <Pressable
-                  onPress={() => stepMinute(5)}
-                  style={[styles.stepBtn, { borderColor: theme.border, backgroundColor: theme.card }]}>
-                  <ThemedText type="smallBold">+</ThemedText>
-                </Pressable>
-              </View>
-            </View>
+            </ThemedView>
           </View>
-        </ThemedView>
-      </View>
 
-      {formError ? (
-        <ThemedView
-          type="backgroundElement"
-          style={[styles.errorBanner, { borderColor: theme.danger }]}>
-          <ThemedText type="smallBold" style={{ color: theme.danger }}>
-            {formError}
-          </ThemedText>
-        </ThemedView>
-      ) : null}
+          {formError ? (
+            <ThemedView
+              type="backgroundElement"
+              style={[styles.errorBanner, { borderColor: theme.danger }]}>
+              <ThemedText type="smallBold" style={{ color: theme.danger }}>
+                {formError}
+              </ThemedText>
+            </ThemedView>
+          ) : null}
 
-      <View style={styles.actions}>
-        <Pressable
-          disabled={submitting}
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            { borderColor: theme.border, backgroundColor: theme.card },
-            pressed && styles.pressed,
-          ]}>
-          <ThemedText type="smallBold">Cancel</ThemedText>
-        </Pressable>
+          <View style={styles.actions}>
+            <Pressable
+              disabled={submitting}
+              onPress={navigateBackSafely}
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                { borderColor: theme.border, backgroundColor: theme.card },
+                pressed && styles.pressed,
+              ]}>
+              <ThemedText type="smallBold">Cancel</ThemedText>
+            </Pressable>
 
-        <Pressable
-          disabled={submitting}
-          onPress={() => void handleSave()}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            { backgroundColor: theme.primary },
-            pressed && styles.pressed,
-          ]}>
-          <ThemedText type="smallBold" style={styles.primaryButtonText}>
-            {submitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Habit'}
-          </ThemedText>
-        </Pressable>
-      </View>
-    </ScrollView>
+            <Pressable
+              disabled={submitting}
+              onPress={() => void handleSave()}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                { backgroundColor: theme.primary, opacity: submitting ? 0.7 : 1 },
+                pressed && !submitting && styles.pressed,
+              ]}>
+              {submitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                  {isEditing ? 'Save Changes' : 'Create Habit'}
+                </ThemedText>
+              )}
+            </Pressable>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -308,7 +358,7 @@ export default function HabitFormScreen() {
             The requested habit could not be loaded for editing.
           </ThemedText>
           <Pressable
-            onPress={() => router.back()}
+            onPress={navigateBackSafely}
             style={({ pressed }) => [
               styles.secondaryButton,
               { borderColor: theme.border, backgroundColor: theme.card },
@@ -344,6 +394,16 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  keyboardAvoid: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+  },
+  safeArea: {
+    flex: 1,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+  },
   centerContainer: {
     flex: 1,
     padding: Spacing.four,
@@ -351,11 +411,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scroll: {
+    flex: 1,
     width: '100%',
-    maxWidth: MaxContentWidth,
   },
   scrollContent: {
     padding: Spacing.four,
+    paddingBottom: Spacing.six,
     gap: Spacing.four,
   },
   section: {
@@ -459,19 +520,23 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flex: 1,
+    minHeight: 46,
     paddingVertical: Spacing.three,
     borderRadius: Spacing.two,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryButtonText: {
     color: '#FFFFFF',
   },
   secondaryButton: {
+    minHeight: 46,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
     borderRadius: Spacing.two,
     borderWidth: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.75,

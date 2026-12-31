@@ -61,7 +61,6 @@ export async function ensureAndroidNotificationChannel(): Promise<void> {
     name: HABIT_REMINDER_CHANNEL_NAME,
     description: HABIT_REMINDER_CHANNEL_DESCRIPTION,
     importance: AndroidImportance.HIGH,
-    sound: 'default',
     enableVibrate: true,
     vibrationPattern: [0, 250, 250, 250],
   });

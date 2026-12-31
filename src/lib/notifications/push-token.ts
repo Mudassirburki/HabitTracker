@@ -201,11 +201,17 @@ export async function registerForExpoPushToken(options?: {
       fromCache: false,
     };
   } catch (err) {
+    const rawMessage =
+      err instanceof Error ? err.message : 'Failed to fetch Expo Push Token.';
+    const friendlyMessage =
+      rawMessage.includes('FirebaseApp') || rawMessage.includes('googleServicesFile')
+        ? 'Android FCM is not configured yet. Add google-services.json in app.json (android.googleServicesFile) and rebuild your EAS development build.'
+        : rawMessage;
     return {
       status: 'error',
       token: null,
       projectId,
-      error: err instanceof Error ? err.message : 'Failed to fetch Expo Push Token.',
+      error: friendlyMessage,
       fromCache: false,
     };
   }

@@ -95,18 +95,25 @@ export function useHabits(): UseHabitsResult {
     setError(null);
     try {
       const created = await addHabitToStorage(input);
-      const scheduleResult = await scheduleHabitReminders(created);
+      // Broadcast immediately so the new habit appears even if notification scheduling is slow or denied.
+      const initialList = await getHabits();
+      broadcastHabits(initialList);
+
       let finalHabit = created;
-
-      if (scheduleResult.notificationIds.length > 0) {
-        finalHabit = await setHabitNotificationIds(created.id, scheduleResult.notificationIds);
+      try {
+        const scheduleResult = await scheduleHabitReminders(created);
+        if (scheduleResult.notificationIds.length > 0) {
+          finalHabit = await setHabitNotificationIds(created.id, scheduleResult.notificationIds);
+          const updatedList = await getHabits();
+          broadcastHabits(updatedList);
+        }
+        if (scheduleResult.error) {
+          setError(scheduleResult.error);
+        }
+      } catch {
+        // Notification scheduling must never block habit creation.
       }
-      if (scheduleResult.error) {
-        setError(scheduleResult.error);
-      }
 
-      const updatedList = await getHabits();
-      broadcastHabits(updatedList);
       return finalHabit;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to create habit.';
@@ -120,21 +127,25 @@ export function useHabits(): UseHabitsResult {
     try {
       const previous = await getHabitById(id);
       const updated = await updateHabitInStorage(id, input);
-      const scheduleResult = await rescheduleHabitReminders(
-        previous?.notificationIds ?? updated.notificationIds,
-        updated,
-      );
+      const initialList = await getHabits();
+      broadcastHabits(initialList);
 
-      const finalHabit = await setHabitNotificationIds(
-        updated.id,
-        scheduleResult.notificationIds,
-      );
-      if (scheduleResult.error) {
-        setError(scheduleResult.error);
+      let finalHabit = updated;
+      try {
+        const scheduleResult = await rescheduleHabitReminders(
+          previous?.notificationIds ?? updated.notificationIds,
+          updated,
+        );
+        finalHabit = await setHabitNotificationIds(updated.id, scheduleResult.notificationIds);
+        const updatedList = await getHabits();
+        broadcastHabits(updatedList);
+        if (scheduleResult.error) {
+          setError(scheduleResult.error);
+        }
+      } catch {
+        // Notification rescheduling must never block habit updates.
       }
 
-      const updatedList = await getHabits();
-      broadcastHabits(updatedList);
       return finalHabit;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to update habit.';
@@ -148,7 +159,7 @@ export function useHabits(): UseHabitsResult {
     try {
       const existing = await getHabitById(id);
       if (existing && existing.notificationIds.length > 0) {
-        await cancelHabitReminders(existing.notificationIds);
+        await cancelHabitReminders(existing.notificationIds).catch(() => undefined);
       }
 
       const removed = await deleteHabitFromStorage(id);

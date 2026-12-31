@@ -1,5 +1,12 @@
-import { Link } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HabitCard } from '@/components/habit-card';
@@ -32,10 +39,17 @@ export default function HabitsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}>
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={loading}
+              onRefresh={() => void refreshHabits()}
+              tintColor={theme.primary}
+            />
+          }>
           <View style={styles.header}>
             <View style={styles.headerTitles}>
               <ThemedText type="small" themeColor="textSecondary">
@@ -44,16 +58,15 @@ export default function HabitsScreen() {
               <ThemedText type="title">Habits</ThemedText>
             </View>
 
-            <Link href="/habit/form" asChild>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.addButton,
-                  { backgroundColor: theme.primary },
-                  pressed && styles.pressed,
-                ]}>
-                <ThemedText style={styles.addButtonText}>+ Add Habit</ThemedText>
-              </Pressable>
-            </Link>
+            <Pressable
+              onPress={() => router.push('/habit/form')}
+              style={({ pressed }) => [
+                styles.addButton,
+                { backgroundColor: theme.primary },
+                pressed && styles.pressed,
+              ]}>
+              <ThemedText style={styles.addButtonText}>+ Add Habit</ThemedText>
+            </Pressable>
           </View>
 
           <ThemedView
@@ -119,16 +132,15 @@ export default function HabitsScreen() {
               <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
                 Start building consistency by creating your first daily or weekly habit.
               </ThemedText>
-              <Link href="/habit/form" asChild>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.addButton,
-                    { backgroundColor: theme.primary },
-                    pressed && styles.pressed,
-                  ]}>
-                  <ThemedText style={styles.addButtonText}>Create First Habit</ThemedText>
-                </Pressable>
-              </Link>
+              <Pressable
+                onPress={() => router.push('/habit/form')}
+                style={({ pressed }) => [
+                  styles.addButton,
+                  { backgroundColor: theme.primary },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText style={styles.addButtonText}>Create First Habit</ThemedText>
+              </Pressable>
             </ThemedView>
           ) : (
             <>
@@ -205,11 +217,13 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   headerTitles: {
+    flex: 1,
     gap: 2,
   },
   addButton: {
+    flexShrink: 0,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingVertical: Spacing.two + 2,
     borderRadius: Spacing.three,
   },
   addButtonText: {

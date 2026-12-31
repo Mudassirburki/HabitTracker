@@ -1,137 +1,176 @@
-# HabitTracker
+# Habit Tracker
 
-A cross-platform **Habit Tracker** mobile application built with **React Native**, **Expo SDK 58**, **TypeScript (strict mode)**, **Expo Router**, **AsyncStorage**, and **Expo Notifications** (local reminders + remote push notifications + deep linking).
-
----
+A modern Android habit-tracking application built with React Native and Expo. It helps users create daily and weekly habits, track their progress, maintain streaks, and receive reminders through local and push notifications.
 
 ## Features
 
-- **Habit Management (CRUD):** Create, edit, and delete daily or weekly habits with emoji icons, custom reminder times, and weekday selection.
-- **Persistence:** Offline-first persistence via `@react-native-async-storage/async-storage` with malformed JSON recovery and duplicate prevention.
-- **Accurate Streak Tracking:** Local calendar date (`YYYY-MM-DD`) streak calculation for both daily habits and weekly scheduled weekdays.
-- **Local Notifications:**
-  - Android high-importance notification channel (`habit-reminders`) created before permission prompts.
-  - Repeating daily and weekly reminders with per-habit notification ID persistence.
-  - Selective cancellation on delete and automatic rescheduling on edit.
-  - Reactive permission handling (`not_requested`, `granted`, iOS `provisional`, `denied`, `cannot_ask_again`) with OS Settings shortcut.
-  - Foreground notification presentation handler.
-- **Push Notifications & Deep Linking:**
-  - Expo Push Token registration (`getExpoPushTokenAsync`) with caching, copy-to-clipboard, and rotation handling.
-  - Standalone zero-secret push backend (`server/`) supporting Expo Push Tickets, Push Receipts, retries, and `DeviceNotRegistered` cleanup.
-  - Shared local + remote notification response handler routing `{ screen: "/habit", habitId }` to `/habit/[id]` across foreground, background, and cold starts with duplicate-navigation prevention.
+- Create, edit, and delete habits.
+- Add custom habit names and emojis.
+- Set daily or weekly habit schedules.
+- Track completed habits.
+- Calculate daily and weekly streaks.
+- Schedule local notifications and reminders.
+- Manage notification permissions.
+- Receive push notifications through Expo Push Service.
+- Open the relevant habit from a notification.
+- Persist habit data locally using AsyncStorage.
+- Light and dark theme support.
 
----
+## Tech Stack
 
-## Technology Stack
+- React Native
+- Expo SDK 58
+- Expo Router
+- TypeScript
+- AsyncStorage
+- Expo Notifications
+- Expo Clipboard
+- Expo Development Client
+- Node.js backend for push notifications
 
-- **Framework:** Expo SDK `~58.1.5` (CNG / managed workflow), React `19.3.0`, React Native `0.88.2`
-- **Navigation:** `expo-router` (`~58.1.2`, typed routes enabled)
-- **Language:** TypeScript (`~6.0.3`, `strict: true`)
-- **Storage:** `@react-native-async-storage/async-storage` (`2.2.0`)
-- **Notifications & Device:** `expo-notifications` (`~58.1.12`), `expo-clipboard` (`~58.0.4`), `expo-dev-client` (`~58.0.23`), `expo-device`, `expo-constants`
-- **Linting:** ESLint (`^9.0.0`) + `eslint-config-expo` (`~58.0.4`)
-
----
-
-## Project Architecture
+## Project Structure
 
 ```text
 HabitTracker/
-├── app.json                     # Expo configuration (scheme: habittracker, android.package)
-├── eas.json                     # EAS Build profiles (development, preview, production)
-├── PROJECT_STATUS.md            # Single source of truth for project status & roadmap
-├── server/                      # Minimal Node push service (tickets, receipts, validation)
+├── src/
+│   ├── app/
+│   │   ├── (tabs)/
+│   │   │   ├── index.tsx
+│   │   │   └── settings.tsx
+│   │   ├── habit/
+│   │   │   ├── [id].tsx
+│   │   │   └── form.tsx
+│   │   └── _layout.tsx
+│   ├── components/
+│   ├── hooks/
+│   ├── lib/
+│   │   ├── storage/
+│   │   └── notifications/
+│   ├── types/
+│   └── utils/
+├── server/
 │   ├── index.mjs
 │   └── push-service.mjs
-└── src/
-    ├── app/                     # Expo Router screens
-    │   ├── (tabs)/
-    │   │   ├── _layout.tsx      # Tab navigator wrapper
-    │   │   ├── index.tsx        # Habits dashboard
-    │   │   └── settings.tsx     # Local & Push notification settings
-    │   ├── habit/
-    │   │   ├── [id].tsx         # Habit detail & deep-link target
-    │   │   └── form.tsx         # Create / Edit habit modal
-    │   └── _layout.tsx          # Root Stack + foreground handler + deep-link listener
-    ├── components/              # Reusable themed UI components
-    ├── constants/               # Light/dark semantic theme tokens
-    ├── hooks/                   # useHabits, useNotifications, usePushNotifications, useNotificationDeepLink
-    ├── lib/
-    │   ├── notifications/       # Isolated notification setup, scheduling, tokens, client & deep links
-    │   └── storage/             # AsyncStorage persistence layer
-    ├── types/                   # Strict TypeScript Habit & Frequency types
-    └── utils/                   # Pure local date, streak, and validation utilities
+├── PROJECT_STATUS.md
+├── app.json
+├── eas.json
+└── package.json
 ```
 
----
+## Installation
 
-## Technical Explanations
+### 1. Clone the repository
 
-### 1. Local Calendar Dates & Streak Calculation
-- All completion dates are stored as local `YYYY-MM-DD` strings (`toLocalDateKey`) and parsed at 12:00 PM local time (`parseLocalDateKey`) to prevent UTC offset and daylight-saving-time bugs.
-- **Daily habits** count consecutive completed days ending today (or yesterday while today is still pending). Missing a day resets the streak to `0`.
-- **Weekly habits** use JavaScript `Date.prototype.getDay()` (`0 = Sunday ... 6 = Saturday`, mapped to Expo's `1..7` via `weekday + 1` during scheduling) and count consecutive scheduled weekdays completed. Unscheduled days never break a streak.
+```bash
+git clone YOUR_GITHUB_REPOSITORY_URL
+cd HabitTracker
+```
 
-### 2. Android 13+ Channel-Before-Permission Rule
-On Android 13 (API 33+), the OS suppresses or defers the runtime notification permission prompt if the app has not yet created at least one notification channel. `ensureAndroidNotificationChannel()` creates `habit-reminders` (`AndroidImportance.HIGH`) before `requestPermissionsAsync()` is ever called.
-
-### 3. Expo Push Token vs. Native Device Push Token
-- **Expo Push Token (`ExponentPushToken[...]`)** is tied to the app's EAS `projectId` and routed through Expo's Push Service (which forwards to FCM on Android and APNs on iOS).
-- **Native Device Push Token (`getDevicePushTokenAsync()`)** is the raw FCM/APNs token used only when communicating directly with Firebase or Apple servers.
-
-### 4. Push Tickets vs. Push Receipts
-- **Push Ticket:** Immediate acknowledgement from `https://exp.host/--/api/v2/push/send` that Expo accepted or rejected a push request. **A successful ticket does not guarantee delivery to the user's phone.**
-- **Push Receipt:** Later confirmation from `https://exp.host/--/api/v2/push/getReceipts` indicating whether Expo successfully handed the notification to FCM/APNs, including delivery errors such as `DeviceNotRegistered`.
-
-### 5. Shared Notification Deep-Link Handler
-Both local reminders and remote push notifications embed `{ "screen": "/habit", "habitId": "<id>" }`. A single handler (`handleNotificationDeepLinkResponse`) processes cold starts (`getLastNotificationResponse()`), foreground/background taps (`addNotificationResponseReceivedListener()`), deduplicates responses, clears the last response (`clearLastNotificationResponse()`), and navigates to `/habit/[id]`, where missing/deleted IDs render a safe fallback screen.
-
----
-
-## Getting Started
-
-### Prerequisites
-- Node.js 20+
-- Expo CLI (`npx expo`)
-- For remote push notifications: an Expo account (`eas-cli`) and a physical Android or iOS device (Expo Go does not support remote push notifications in modern SDKs).
-
-### Installation & Local Verification
+### 2. Install dependencies
 
 ```bash
 npm install
-npx @expo/agent-cli typecheck
-npx @expo/agent-cli lint
+```
+
+### 3. Start Expo development server
+
+```bash
 npx expo start
 ```
 
-### EAS Development Build & Push Testing
+For native notification and push-notification testing, use an Android development build rather than Expo Go.
 
-1. **Log in to EAS:**
-   ```bash
-   npx eas-cli@latest login
-   ```
-2. **Link EAS Project (`extra.eas.projectId`):**
-   ```bash
-   npx eas-cli@latest init
-   ```
-3. **Build the Android Development Build:**
-   ```bash
-   npx eas-cli@latest build --profile development --platform android
-   ```
-4. **Install the APK** from the EAS build link on your physical Android device.
-5. **Start the Dev Client:**
-   ```bash
-   npx expo start --dev-client
-   ```
-6. **Optional — Start the Push Backend Locally:**
-   ```bash
-   cd server
-   node index.mjs
-   ```
-   Set `EXPO_PUBLIC_PUSH_BACKEND_URL=http://<your-lan-ip>:4000` in `.env` before starting the app to enable the **Send Test Push** button in **Settings**.
+### 4. Build Android development app
 
----
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+npx eas-cli@latest build --profile development --platform android
+```
 
-## Documentation
+## Notifications
 
-All project progress, architecture notes, test results, and submission checklists are maintained in [`PROJECT_STATUS.md`](./PROJECT_STATUS.md).
+### Local Notifications
+
+Local notifications are scheduled on the device according to each habit's frequency and reminder time.
+
+- Daily reminders.
+- Weekly reminders on selected weekdays.
+- Editing a habit updates its scheduled reminders.
+- Deleting a habit cancels only its associated notifications.
+- Notification permission status is available in Settings.
+
+### Push Notifications
+
+The application uses Expo Push Service for remote notifications.
+
+The backend provides:
+
+- `POST /api/push/send`
+- `POST /api/push/receipts`
+- `GET /health`
+
+The Expo Push Token is obtained from the device and used by the backend to send notifications.
+
+### Deep Linking
+
+Notification payloads use:
+
+```json
+{
+  "screen": "/habit",
+  "habitId": "habit-id"
+}
+```
+
+Opening a notification navigates to the relevant habit screen.
+
+## Data Persistence
+
+Habit information is stored locally using AsyncStorage.
+
+Stored information includes:
+
+- Habit ID and name.
+- Emoji.
+- Daily or weekly frequency.
+- Completion dates.
+- Current streak.
+- Last completion date.
+- Scheduled notification IDs.
+
+## Testing
+
+Automated tests cover habit creation, editing, deletion, completion, streak calculations, persistence, and notification scheduling.
+
+TypeScript type checking, linting, and web export checks are also performed.
+
+Physical Android testing is required for final notification and push-delivery verification.
+
+## Environment Configuration
+
+Configure the push backend URL using an environment variable:
+
+```env
+EXPO_PUBLIC_PUSH_BACKEND_URL=http://YOUR_LAN_IP:4000
+```
+
+Do not place private Expo access tokens or other server secrets in the mobile application.
+
+## Project Phases
+
+1. Project Setup & Architecture
+2. Habit Management & Persistence
+3. Local Notifications
+4. Push Notifications & Deep Linking
+5. Testing & Submission
+
+## Author
+
+**Mudassir Burki**
+
+React Native / Mobile Application Developer
+
+## License
+
+This project was developed as a mobile application assignment.

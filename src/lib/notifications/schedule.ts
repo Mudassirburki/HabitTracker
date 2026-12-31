@@ -32,7 +32,7 @@ export function buildHabitNotificationContent(
       screen: '/habit',
       habitId: habit.id,
     },
-    sound: 'default',
+    sound: true,
     priority: Notifications.AndroidNotificationPriority.HIGH,
   };
 }

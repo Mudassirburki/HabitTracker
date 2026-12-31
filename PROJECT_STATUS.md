@@ -306,6 +306,7 @@ HabitTracker/
 | `src/app/_layout.tsx` | Updated | Wired `useNotificationDeepLink()` at app root |
 | `src/app/(tabs)/settings.tsx` | Updated | Added Push Notifications section (token, Copy, Register/Refresh, conditional Test Push, status/errors) |
 
+| `app.json` | Modified | Added `android.googleServicesFile: "./google-services.json"` (preserving `com.mudassir762.HabitTracker`, plugins, and `extra.eas.projectId`) |
 | `README.md` | Updated | Complete project documentation, technical explanations, and EAS/push setup guide |
 | `PROJECT_STATUS.md` | Updated | Updated Phase 5 verification, README, and submission checklist status |
 
@@ -332,6 +333,7 @@ HabitTracker/
   - `test-server-smoke.mjs`: **Passed** (`SERVER_HTTP_SMOKE_PASSED` — verified live `server/index.mjs` `/health` 200 and input validation 400 responses on `/api/push/send` and `/api/push/receipts`).
   - `npx @expo/agent-cli typecheck`: **Passed** (`TYPECHECK_EXIT=0`).
   - `npx @expo/agent-cli lint`: **Passed** (`LINT_EXIT=0`).
+  - `npx expo config --type public`: **Passed** (`CONFIG_EXIT=0`; confirmed `android.package: com.mudassir762.HabitTracker` and `android.googleServicesFile: ./google-services.json`).
 - **Pending Manual Verification (Requires Physical Device & EAS Account):**
   - Linking EAS project (`eas init`) to populate `extra.eas.projectId` in `app.json`.
   - Building & installing the EAS Development Build on a physical Android device.
@@ -351,6 +353,7 @@ HabitTracker/
 
 ### Resolved Issues (Phase 3)
 - **`eslint` `import/namespace` errors on `expo-notifications`:** Switched `AndroidImportance` and `IosAuthorizationStatus` in `src/lib/notifications/setup.ts` to named imports.
+- **`expo-notifications: Custom sound 'default' not found in native app`:** In SDK 58 `setNotificationChannelAsync`, passing `sound: 'default'` triggers a custom raw sound lookup. Removed `sound` from `setNotificationChannelAsync` in `src/lib/notifications/setup.ts` (uses the Android system default sound) and updated `src/lib/notifications/schedule.ts` to use `sound: true`.
 
 ### Known Limitations (Phase 3)
 - **Web Platform:** `expo-notifications` local scheduling and Android channels are not supported on web; `setup.ts` and `schedule.ts` return safe no-op/unavailable states so web runs without crashing.
@@ -369,7 +372,12 @@ HabitTracker/
 5. **Run Dev Server:** `npx expo start --dev-client`
 6. **Run Push Backend (Optional for Test Push button):** `cd server && node index.mjs` (and set `EXPO_PUBLIC_PUSH_BACKEND_URL=http://<your-lan-ip>:4000` in `.env`).
 
-### Potential Compatibility & Environment Issues (Upcoming Phases)
+### Resolved Issues (UI & Habit Creation Polish)
+- **Non-blocking notification scheduling in `src/hooks/use-habits.ts`:** `createHabit` and `updateHabit` now broadcast persisted habit state immediately after AsyncStorage write, then schedule/reschedule reminders inside a guarded `try/catch` so notification timing or permission issues never block creating or updating habits.
+- **Form keyboard, safe-area, and navigation polish (`src/app/habit/form.tsx`):** Wrapped in `KeyboardAvoidingView` + `SafeAreaView` (`edges={['bottom']}`), added loading spinner on submit, inline error clearing, invalid input border highlighting, and `navigateBackSafely()` fallback.
+- **Tab screen safe-area & refresh (`src/app/(tabs)/index.tsx`, `src/app/(tabs)/settings.tsx`):** Set `SafeAreaView` `edges={['top']}` to avoid bottom-bar double-padding and added pull-to-refresh on Habits.
+- **Typography, Card UI & Navigation Reliability (`themed-text.tsx`, `habit-card.tsx`, `index.tsx`, `[id].tsx`, `form.tsx`):** Scaled `title` (`30px`) and `subtitle` (`20px`) for mobile proportions, refined `HabitCard` layout/emoji `lineHeight`, replaced `<Link asChild>` with `router.push(...)` on `Pressable`s, and removed `behavior="height"` on Android `KeyboardAvoidingView`.
+- **Android FCM Token Error Handling (`src/lib/notifications/push-token.ts`):** Added a clear error message when `FirebaseApp` / `googleServicesFile` is not yet configured in the Android development build.
 1. **Expo Go vs. Push Notifications (Phase 4):** Expo Go does not support remote push notifications in modern Expo SDKs; Phase 4 will require `expo-dev-client` and an EAS Development Build (`eas build --profile development`).
 2. **Missing Native Identifiers in `app.json`:** `android.package` (and `ios.bundleIdentifier`) as well as `extra.eas.projectId` are not yet set in `app.json`. These will be required before running `eas build` or generating Expo Push Tokens.
 3. **No Bound Device / Emulator:** `npx @expo/agent-cli status` reported no Android emulator bound to this worktree (`No android device is bound to this worktree`). Testing on a physical device or Android emulator will be required for local and push notifications.
